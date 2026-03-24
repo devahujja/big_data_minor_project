@@ -1,0 +1,104 @@
+rdd = sc.textFile("file:///home/cloudera/datasets/data/test.csv")
+header = rdd.first()
+data = rdd.filter(lambda line: line != header)
+data.take(5)
+
+parsed = data.map(lambda line: line.split(","))
+parsed.take(5)
+
+
+rdd = sc.textFile("file:///home/cloudera/datasets/data/test.csv")
+header = rdd.first()
+data = rdd.filter(lambda line: line != header)
+
+
+parsed = data.map(lambda line: line.split(","))
+parsed.take(5)
+
+
+
+1: Load CSV as RDD
+
+Inside your Spark shell, run this:
+
+rdd = sc.textFile("file:///home/cloudera/datasets/data/test.csv")
+header = rdd.first()
+data = rdd.filter(lambda line: line != header)
+
+
+✅ This loads the file and removes the header line.
+
+🧩 Step 2: Split columns and create structured data
+
+parsed = data.map(lambda line: line.split(","))
+parsed.take(5)
+
+
+This will show the first 5 rows like:
+
+['0', '2021-11-16', '183.309997...', '184.19...', ..., 'MMM']
+
+🧩 Step 3: Convert to DataFrame
+Now convert this RDD to a DataFrame so you can use SQL-like queries:
+
+from pyspark.sql import Row
+
+# Define schema manually
+def parseRow(line):
+    fields = line.split(",")
+    return Row(
+        Date=fields[1],
+        Open=float(fields[2]),
+        High=float(fields[3]),
+        Low=float(fields[4]),
+        Close=float(fields[5]),
+        AdjClose=float(fields[6]),
+        Volume=float(fields[7]),
+        Symbol=fields[8])
+
+rows = data.map(parseRow)
+df = sqlContext.createDataFrame(rows)
+df.show(5)
+
+
+✅ This will display your stock data properly in table format.
+
+🧩 Step 4: Perform simple analysis
+
+
+
+
+Example 1: Show distinct stock symbols
+
+df.select("Symbol").distinct().show()
+
+
+Example 2: Average Close price
+
+df.groupBy("Symbol").avg("Close").show()
+
+
+
+3️: Highest closing price per stock:
+
+from pyspark.sql import functions as F
+df.groupBy("Symbol").agg(F.max("Close").alias("Max_Close")).show()
+
+
+diffence in closing price 
+df = df.withColumn("Price_Change", F.round(df["Close"] - df["Open"], 2))
+df = df.withColumn("Percent_Change", F.round((df["Close"] - df["Open"]) / df["Open"] * 100, 2))
+df.show(5)
+
+
+volitility ananlysis
+df.groupBy("Symbol").agg(F.stddev("Close").alias("Volatility")).orderBy(F.desc("Volatility")).show(10)
+
+
+
+7 days moving average 
+from pyspark.sql.window import Window
+
+windowSpec = Window.partitionBy("Symbol").orderBy("Date").rowsBetween(-6, 0)
+df = df.withColumn("MA7", F.round(F.avg("Close").over(windowSpec), 2))
+df.select("Symbol", "Date", "Close", "MA7").show(10)
